@@ -8,6 +8,16 @@ screen, and `cmds-tui --version`.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-18
+
+### Added
+- **Agent dictionary** — `AGENTS.md` generated next to the registry: a compact,
+  one-line-per-command list for use with agent instructions.
+  Regenerated on every save and on `cmds-tui --sync`.
+- **`agent = false`** registry field (toggle with `v` in the TUI) to keep interactive or
+  shell-only commands out of the dictionary. Shown in the details pane.
+- **Non-interactive CLI** — `cmds-tui --list [--all]`, `--get <name>`, `--sync`.
+
 ## [0.1.1] — 2026-12-18
 
 ### Changed
@@ -42,5 +52,6 @@ First release.
   version in the header, this changelog.
 
 [Unreleased]: #unreleased
+[0.2.0]: #020--2026-12-18
 [0.1.1]: #011--2026-12-18
 [0.1.0]: #010--2026-12-18

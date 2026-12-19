@@ -37,6 +37,7 @@ cmds-tui() { bun /path/to/cmds/src/main.ts "$@"; }
 | `/` | Fuzzy search (`esc` to leave, `↵` selects) |
 | `⇥` / `⇧⇥` | Cycle tag filter |
 | `a` · `e` · `y` · `d` | Add · edit · duplicate · delete |
+| `v` | Show / hide the selected command in the agent dictionary |
 | `o` | Open `commands.toml` in `$EDITOR` |
 | `?` | Help screen |
 | `q` / `esc` | Quit (`esc` clears the search first) |
@@ -64,13 +65,15 @@ Bump **patch** for fixes, **minor** for new features/keys, **major** for registr
 
 `$CMDS_FILE` overrides the default `$XDG_CONFIG_HOME/cmds/commands.toml`
 (`~/.config/cmds/commands.toml` when `XDG_CONFIG_HOME` is unset).
-Use a dedicated directory outside your checkout.
+Use a dedicated directory outside your checkout. Saving or syncing writes
+`AGENTS.md` beside the registry and can replace an existing file there.
 
 ```toml
 [commands.dev]
 run  = "npm run dev"     # required
 desc = "Start dev"       # optional
 tags = ["node"]          # optional; first tag decides the section when saved
+agent = false            # optional; hide from the agent dictionary
 ```
 
 The leading comment block of the file is preserved
@@ -87,6 +90,16 @@ So `cmds-tui` doesn't execute anything itself:
 A shell wrapper can use `CMDS_OUT` to run a selection in the current shell.
 Shell wrappers and alias generation are optional and are not bundled.
 Only execute commands from a trusted registry.
+
+## For agents (OpenCode)
+
+`cmds-tui --sync` regenerates the dictionary after manual edits. The TUI also
+regenerates it on save. Review the file before adding it to your agent's instructions.
+
+Commands are included by default. `agent = false` (or `v` in the TUI) hides
+an entry from the dictionary and `cmds-tui --list`. It remains readable through
+`--list --all`, `--get <name>` and the registry itself. Keep secrets out of
+commands and descriptions. Reference environment variables by name instead.
 
 ## Development
 

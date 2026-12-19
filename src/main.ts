@@ -13,19 +13,25 @@ import {
 } from "@opentui/core"
 import { filter } from "./fuzzy"
 import { ABOUT, FILES, KEY_SECTIONS, VERSION, cliHelp } from "./meta"
-import { load, save, validate, type Command, type Registry } from "./registry"
+import { agentCommands, compactList, load, save, syncAgentDoc, validate, type Command, type Registry } from "./registry"
 import { C } from "./theme"
 
-const arg = process.argv[2]
-if (arg === "--version" || arg === "-v") {
-  console.log(VERSION)
-  process.exit(0)
-}
-if (arg === "--help" || arg === "-h") {
-  console.log(cliHelp())
-  process.exit(0)
-}
+// ── non-interactive CLI (used by agents and the zsh function) ─
+const [arg, arg2] = process.argv.slice(2)
 if (arg) {
+  const out = (s: string) => (console.log(s), process.exit(0))
+  if (arg === "--version" || arg === "-v") out(VERSION)
+  if (arg === "--help" || arg === "-h") out(cliHelp())
+  if (arg === "--list") {
+    const r = await load()
+    out(compactList(arg2 === "--all" ? r.commands : agentCommands(r)))
+  }
+  if (arg === "--get") {
+    const c = (await load()).commands.find((x) => x.name === arg2)
+    if (!c) (console.error(`cmds-tui: no command '${arg2 ?? ""}'`), process.exit(1))
+    out(c.run)
+  }
+  if (arg === "--sync") out(await syncAgentDoc(await load()))
   console.error(`cmds-tui: unknown option '${arg}' (try --help)`)
   process.exit(1)
 }
@@ -313,6 +319,11 @@ function render() {
       fg(C.fg)(c.run),
     ]
     if (c.tags?.length) d.push(fg(C.grey)("\n\nTAGS\n"), fg(C.cyan)(c.tags.map((t) => "#" + t).join("  ")))
+    d.push(
+      fg(C.grey)("\n\nAGENTS\n"),
+      c.agent === false ? fg(C.yellow)("hidden from agent dictionary") : fg(C.green)("visible to agents"),
+      fg(C.grey)("  (v to toggle)"),
+    )
     d.push(fg(C.grey)("\n\nIn any shell, type "), fg(C.yellow)(c.name), fg(C.grey)(" to run it."))
     detailText.content = styled(d)
   } else {
@@ -333,7 +344,7 @@ function render() {
 function footerChunks(): Chunk[] {
   if (status) return [fg(status.color)(status.text)]
   const keys: Record<Mode, [string, string][]> = {
-    normal: [["↵", "run"], ["/", "search"], ["a", "add"], ["e", "edit"], ["y", "duplicate"], ["d", "delete"], ["⇥", "tag"], ["o", "open toml"], ["?", "help"], ["q", "quit"]],
+    normal: [["↵", "run"], ["/", "search"], ["a", "add"], ["e", "edit"], ["y", "duplicate"], ["d", "delete"], ["v", "agent"], ["⇥", "tag"], ["o", "open toml"], ["?", "help"], ["q", "quit"]],
     search: [["↵", "run"], ["↑↓", "move"], ["⇥", "tag"], ["esc", "done"]],
     form: [["⇥", "next field"], ["↵", "save"], ["esc", "cancel"]],
     confirm: [["y", "delete"], ["n", "cancel"]],
@@ -341,7 +352,7 @@ function footerChunks(): Chunk[] {
   }
   // On narrow terminals drop the least important hints first; help/quit always stay.
   let items = keys[mode]
-  const dropOrder = ["duplicate", "open toml", "tag", "delete", "edit", "add"]
+  const dropOrder = ["duplicate", "open toml", "agent", "tag", "delete", "edit", "add"]
   const width = (list: [string, string][]) => list.reduce((n, [k, l]) => n + k.length + l.length + 4, 0)
   for (const label of dropOrder) {
     if (width(items) <= renderer.width - 8) break
@@ -401,6 +412,8 @@ async function submitForm() {
     desc: desc || undefined,
     tags: tags ? tags.split(/[,\s]+/).filter(Boolean) : undefined,
   }
+  const source = reg.commands.find((c) => c.name === (editing.original ?? editing.insertAfter))
+  if (source?.agent === false) cmd.agent = false
   const err = validate(cmd, reg.commands, editing.original)
   if (err) {
     formError.content = "✖ " + err
@@ -458,6 +471,22 @@ async function confirmDelete() {
   }
 }
 
+async function toggleAgent() {
+  const c = selected()
+  if (!c) return
+  const updated: Command = { ...c }
+  if (c.agent === false) delete updated.agent
+  else updated.agent = false
+  const next = reg.commands.map((x) => (x.name === c.name ? updated : x))
+  try {
+    await save({ ...reg, commands: next })
+    reg.commands = next
+    flash(updated.agent === false ? `✔ ${c.name} hidden from agents` : `✔ ${c.name} visible to agents`)
+  } catch (e) {
+    flash(`✖ ${(e as Error).message}`, C.red)
+  }
+}
+
 async function openEditor() {
   await renderer.suspend()
   Bun.spawnSync(["sh", "-c", `\${EDITOR:-nvim} "$1"`, "sh", reg.path], {
@@ -466,6 +495,7 @@ async function openEditor() {
   await renderer.resume()
   try {
     reg = await load(reg.path)
+    await syncAgentDoc(reg)
     flash("✔ reloaded commands.toml")
   } catch (e) {
     flash(`✖ ${(e as Error).message}`, C.red)
@@ -597,6 +627,8 @@ renderer.keyInput.on("keypress", (key: KeyEvent) => {
       return openForm("edit")
     case "y":
       return openForm("dup")
+    case "v":
+      return void toggleAgent()
     case "o":
       return void openEditor()
     case "tab":

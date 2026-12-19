@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { load, save, serialize, validate } from "./registry"
+import { agentDoc, agentDocPath, load, save, serialize, validate } from "./registry"
 
 const sample = `# header line 1
 # header line 2
@@ -34,6 +34,23 @@ test("validation", () => {
   expect(validate({ name: "dev", run: "y" }, all, "dev")).toBeNull()
   expect(validate({ name: "-bad", run: "x" }, all)).toContain("Name")
   expect(validate({ name: "ok", run: " " }, all)).toContain("Run")
+})
+
+test("agent dictionary excludes agent=false and is written on save", async () => {
+  const path = `${process.env.TMPDIR ?? "/tmp"}/cmds-agent-${Date.now()}/commands.toml`
+  await Bun.write(path, "")
+  const reg = await load(path)
+  reg.commands = [
+    { name: "dev", run: "npm run dev", desc: "Start dev" },
+    { name: "nv", run: "nvim", agent: false },
+  ]
+  await save(reg)
+  const again = await load(path)
+  expect(again.commands[1]?.agent).toBe(false)
+  const doc = await Bun.file(agentDocPath(reg)).text()
+  expect(doc).toBe(agentDoc(reg))
+  expect(doc).toContain("- `dev`: `npm run dev` — Start dev")
+  expect(doc).not.toContain("nvim")
 })
 
 test("serialize uses literal strings for double quotes", () => {

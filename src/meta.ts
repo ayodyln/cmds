@@ -7,6 +7,7 @@ export const ABOUT = [
   "A home for the shell commands you use every day.",
   "Browse, search and edit your local commands.toml registry.",
   "Select a command to print it or pass it to a shell wrapper.",
+  "Share selected commands with agents through a generated dictionary.",
 ]
 
 /** Single source for key docs: used by the in-app help screen and `--help`. */
@@ -38,6 +39,7 @@ export const KEY_SECTIONS: { title: string; keys: [string, string][] }[] = [
       ["e", "edit selected"],
       ["y", "duplicate selected"],
       ["d", "delete selected (asks to confirm)"],
+      ["v", "show / hide selected in the agent dictionary"],
       ["o", "open commands.toml in $EDITOR"],
       ["⇥  ⇧⇥  ↵  esc", "in forms: next / prev field, save, cancel"],
     ],
@@ -51,6 +53,7 @@ export const KEY_SECTIONS: { title: string; keys: [string, string][] }[] = [
 export const FILES: [string, string][] = [
   ["Registry", "$CMDS_FILE  (default ~/.config/cmds/commands.toml)"],
   ["Shell", "$CMDS_OUT or stdout"],
+  ["Agents", "AGENTS.md next to the registry (generated)"],
   ["Docs", "README.md · CHANGELOG.md in the project root"],
 ]
 
@@ -66,6 +69,9 @@ export function cliHelp(): string {
     "  cmds-tui              open the TUI",
     "  cmds-tui --help, -h   show this help",
     "  cmds-tui --version    print version",
+    "  cmds-tui --list       agent-visible commands, one per line (--all for every one)",
+    "  cmds-tui --get NAME   print the command for NAME",
+    "  cmds-tui --sync       regenerate the agent dictionary (AGENTS.md)",
     "",
     b("Environment"),
     "  CMDS_FILE   registry path",
