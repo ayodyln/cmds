@@ -1,0 +1,26 @@
+{
+  "name": "cmds",
+  "module": "src/main.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "bun src/main.ts",
+    "test": "bun test",
+    "typecheck": "bun check"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  },
+  "dependencies": {
+    "@opentui/core": "^0.9.19"
+  },
+  "bin": {
+    "cmds-tui": "src/main.ts"
+  },
+  "version": "0.1.0",
+  "description": "TUI for your shell command registry"
+}
