@@ -50,17 +50,21 @@ const app = new BoxRenderable(renderer, {
   height: "100%",
   flexDirection: "column",
   backgroundColor: C.bg,
+  paddingX: 2,
+  paddingY: 1,
+  gap: 1,
 })
 
 const header = new BoxRenderable(renderer, {
   height: 3,
+  flexShrink: 0,
   borderStyle: "rounded",
   borderColor: C.border,
   title: ` 󰘳 cmds v${VERSION} `,
   titleColor: C.purple,
   flexDirection: "row",
-  paddingX: 1,
-  gap: 1,
+  paddingX: 2,
+  gap: 2,
 })
 const searchIcon = new TextRenderable(renderer, { content: "", fg: C.grey })
 const search = new InputRenderable(renderer, {
@@ -76,15 +80,16 @@ header.add(searchIcon)
 header.add(search)
 header.add(meta)
 
-const body = new BoxRenderable(renderer, { flexGrow: 1, flexDirection: "row" })
+const body = new BoxRenderable(renderer, { flexGrow: 1, flexDirection: "row", gap: 2 })
 const listBox = new BoxRenderable(renderer, {
-  width: "55%",
+  width: "52%",
   flexShrink: 0,
   borderStyle: "rounded",
   borderColor: C.border,
   title: " Commands ",
   titleColor: C.blue,
   paddingX: 1,
+  paddingY: 1,
 })
 const listText = new TextRenderable(renderer, { content: "", width: "100%", wrapMode: "none", fg: C.fg })
 listBox.add(listText)
@@ -96,7 +101,7 @@ const detailBox = new BoxRenderable(renderer, {
   borderColor: C.border,
   title: " Details ",
   titleColor: C.cyan,
-  paddingX: 2,
+  paddingX: 3,
   paddingY: 1,
 })
 const detailText = new TextRenderable(renderer, { content: "", width: "100%", wrapMode: "word", fg: C.fg })
@@ -104,7 +109,7 @@ detailBox.add(detailText)
 body.add(listBox)
 body.add(detailBox)
 
-const footer = new TextRenderable(renderer, { content: "", height: 1, paddingX: 1, wrapMode: "none" })
+const footer = new TextRenderable(renderer, { content: "", height: 1, flexShrink: 0, paddingX: 1, wrapMode: "none" })
 
 app.add(header)
 app.add(body)
@@ -122,9 +127,10 @@ const formBox = new BoxRenderable(renderer, {
   borderColor: C.blue,
   titleColor: C.blue,
   backgroundColor: C.panel,
-  paddingX: 2,
+  paddingX: 3,
   paddingY: 1,
   flexDirection: "column",
+  gap: 1,
 })
 const fieldDefs = [
   { key: "name", label: "Name", hint: "alias you type, e.g. dev" },
@@ -133,20 +139,36 @@ const fieldDefs = [
   { key: "tags", label: "Tags", hint: "optional, comma separated" },
 ] as const
 const fields = fieldDefs.map((d) => {
-  const label = new TextRenderable(renderer, { content: d.label, fg: C.grey })
+  const frame = new BoxRenderable(renderer, {
+    height: 3,
+    borderStyle: "rounded",
+    borderColor: C.border,
+    title: ` ${d.label} `,
+    titleColor: C.grey,
+    backgroundColor: C.bg,
+    paddingX: 1,
+  })
   const input = new InputRenderable(renderer, {
-    width: FORM_W - 6,
+    width: "100%",
     placeholder: d.hint,
     textColor: C.fg,
     cursorColor: C.blue,
     backgroundColor: C.bg,
-    focusedBackgroundColor: C.sel,
-    marginBottom: 1,
+    focusedBackgroundColor: C.bg,
   })
-  formBox.add(label)
-  formBox.add(input)
-  return { ...d, label, input }
+  frame.add(input)
+  formBox.add(frame)
+  return { ...d, frame, input }
 })
+
+function focusField(i: number) {
+  formField = i
+  fields.forEach((f, j) => {
+    f.frame.borderColor = j === i ? C.blue : C.border
+    f.frame.titleColor = j === i ? C.blue : C.grey
+  })
+  fields[i]!.input.focus()
+}
 const formError = new TextRenderable(renderer, { content: "", fg: C.red })
 formBox.add(formError)
 renderer.root.add(formBox)
@@ -165,7 +187,7 @@ const confirmBox = new BoxRenderable(renderer, {
   title: " Delete ",
   titleColor: C.red,
   backgroundColor: C.panel,
-  paddingX: 2,
+  paddingX: 3,
   paddingY: 1,
 })
 const confirmText = new TextRenderable(renderer, { content: "" })
@@ -184,7 +206,7 @@ const helpBox = new BoxRenderable(renderer, {
   title: ` Help · cmds v${VERSION} `,
   titleColor: C.purple,
   backgroundColor: C.panel,
-  paddingX: 2,
+  paddingX: 3,
   paddingY: 1,
 })
 const helpText = new TextRenderable(renderer, { content: "", width: "100%", wrapMode: "none" })
@@ -233,6 +255,12 @@ function flash(text: string, color: string = C.green) {
   render()
 }
 
+/** Items that fit in the list: inner height (minus border + padding), 3 lines per item. */
+function pageSize() {
+  const inner = (listBox.height || renderer.height - 10) - 4
+  return Math.max(1, Math.floor((inner + 1) / 3))
+}
+
 function center(box: BoxRenderable, w: number, h: number) {
   box.left = Math.max(0, Math.floor((renderer.width - w) / 2))
   box.top = Math.max(0, Math.floor((renderer.height - h) / 2) - 1)
@@ -243,27 +271,33 @@ function render() {
   const list = visibleCommands()
   sel = Math.max(0, Math.min(sel, list.length - 1))
 
-  const rows = Math.max(1, (listBox.height || renderer.height - 6) - 2)
-  const innerW = Math.max(10, (listBox.width || Math.floor(renderer.width * 0.55)) - 4)
+  const rows = pageSize()
+  const innerW = Math.max(10, (listBox.width || Math.floor(renderer.width * 0.5)) - 4)
   if (sel < scroll) scroll = sel
   if (sel >= scroll + rows) scroll = sel - rows + 1
   scroll = Math.max(0, Math.min(scroll, Math.max(0, list.length - rows)))
 
-  const nameW = Math.min(18, Math.max(4, ...list.map((c) => c.name.length)))
+  // Each item is two lines (name, then description) followed by a spacer line.
   const chunks: Chunk[] = []
   if (!list.length) {
     chunks.push(fg(C.grey)(query ? `  no matches for "${query}"` : "  no commands yet — press a to add one"))
   }
+  const lineW = innerW - 3
   list.slice(scroll, scroll + rows).forEach((c, i) => {
     const isSel = scroll + i === sel
-    const name = pad(trunc(c.name, nameW), nameW)
-    const descW = innerW - nameW - 4
-    const desc = pad(trunc(c.desc ?? c.run, descW), descW)
-    if (i > 0) chunks.push(fg(C.fg)("\n"))
+    const name = pad(trunc(c.name, lineW), lineW)
+    const desc = pad(trunc(c.desc ?? c.run, lineW), lineW)
+    if (i > 0) chunks.push(fg(C.fg)("\n\n"))
     if (isSel) {
-      chunks.push(bg(C.sel)(fg(C.blue)("▌ ")), bg(C.sel)(bold(fg(C.blue)(name))), bg(C.sel)(fg(C.fg)("  " + desc)))
+      chunks.push(
+        bg(C.sel)(fg(C.blue)(" ▌ ")),
+        bg(C.sel)(bold(fg(C.blue)(name))),
+        fg(C.fg)("\n"),
+        bg(C.sel)(fg(C.blue)(" ▌ ")),
+        bg(C.sel)(fg(C.fg)(desc)),
+      )
     } else {
-      chunks.push(fg(C.fg)("  "), fg(C.purple)(name), fg(C.grey)("  " + desc))
+      chunks.push(fg(C.fg)("   "), fg(C.purple)(name), fg(C.fg)("\n   "), fg(C.grey)(desc))
     }
   })
   listText.content = styled(chunks)
@@ -305,7 +339,15 @@ function footerChunks(): Chunk[] {
     confirm: [["y", "delete"], ["n", "cancel"]],
     help: [["j k", "scroll"], ["? esc q", "close"]],
   }
-  return keys[mode].flatMap(([k, label], i) => [fg(C.blue)((i ? "   " : "") + k), fg(C.grey)(" " + label)])
+  // On narrow terminals drop the least important hints first; help/quit always stay.
+  let items = keys[mode]
+  const dropOrder = ["duplicate", "open toml", "tag", "delete", "edit", "add"]
+  const width = (list: [string, string][]) => list.reduce((n, [k, l]) => n + k.length + l.length + 4, 0)
+  for (const label of dropOrder) {
+    if (width(items) <= renderer.width - 8) break
+    items = items.filter(([, l]) => l !== label)
+  }
+  return items.flatMap(([k, label], i) => [fg(C.blue)((i ? "   " : "") + k), fg(C.grey)(" " + label)])
 }
 
 // ── actions ───────────────────────────────────────────────────
@@ -338,10 +380,9 @@ function openForm(kind: "add" | "edit" | "dup") {
   fields[2]!.input.value = src.desc ?? ""
   fields[3]!.input.value = (src.tags ?? []).join(", ")
   formError.content = ""
-  center(formBox, FORM_W, 16)
+  center(formBox, FORM_W, 22)
   formBox.visible = true
-  formField = 0
-  fields[0]!.input.focus()
+  focusField(0)
   mode = "form"
   render()
 }
@@ -482,15 +523,14 @@ search.on(InputRenderableEvents.INPUT, (value: string) => {
 
 renderer.keyInput.on("keypress", (key: KeyEvent) => {
   const consume = () => key.preventDefault()
-  const halfPage = Math.max(1, Math.floor((listBox.height - 2) / 2))
+  const halfPage = Math.max(1, Math.floor(pageSize() / 2))
 
   if (mode === "form") {
     if (key.name === "escape") return consume(), closeForm()
     if (key.name === "return" || (key.ctrl && key.name === "s")) return consume(), void submitForm()
     if (key.name === "tab") {
       consume()
-      formField = (formField + (key.shift ? -1 : 1) + fields.length) % fields.length
-      fields[formField]!.input.focus()
+      focusField((formField + (key.shift ? -1 : 1) + fields.length) % fields.length)
     }
     return
   }

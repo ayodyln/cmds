@@ -8,6 +8,18 @@ screen, and `cmds-tui --version`.
 
 ## [Unreleased]
 
+## [0.1.1] — 2026-12-18
+
+### Changed
+- **Roomier layout** — outer margin around the app, gaps between header / panes / footer,
+  more inner padding in every pane and modal.
+- **Two-line list items** — name on the first line, description below, with a spacer
+  between items; the selection bar spans both lines.
+- **Form fields** are now bordered boxes titled with their label; the active field
+  is highlighted in blue.
+- **Footer adapts to width** — lower-priority key hints are hidden on narrow terminals
+  (`? help` and `q quit` always stay).
+
 ## [0.1.0] — 2026-12-18
 
 First release.
@@ -30,4 +42,5 @@ First release.
   version in the header, this changelog.
 
 [Unreleased]: #unreleased
+[0.1.1]: #011--2026-12-18
 [0.1.0]: #010--2026-12-18
