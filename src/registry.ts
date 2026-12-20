@@ -1,6 +1,6 @@
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
-import { rename } from "node:fs/promises"
+import { mkdir, rename, rm, writeFile } from "node:fs/promises"
 
 export interface Command {
   name: string
@@ -84,9 +84,14 @@ export function serialize(reg: Registry): string {
 }
 
 async function atomicWrite(path: string, text: string) {
-  const tmp = `${path}.tmp`
-  await Bun.write(tmp, text)
-  await rename(tmp, path)
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 })
+  const tmp = `${path}.${crypto.randomUUID()}.tmp`
+  try {
+    await writeFile(tmp, text, { flag: "wx", mode: 0o600 })
+    await rename(tmp, path)
+  } finally {
+    await rm(tmp, { force: true })
+  }
 }
 
 export async function save(reg: Registry): Promise<void> {
@@ -115,7 +120,7 @@ export function agentDoc(reg: Registry): string {
     "# User command dictionary (cmds)",
     "Before running a shell command, check this list. If an entry fits the task, run its command",
     "exactly (aliases are not defined in agent shells). Prefer these over ad-hoc equivalents.",
-    "To add, edit or find more commands, load the `cmds` skill.",
+    "For registry edits, use the `cmds` skill if installed.",
     "",
     compactList(agentCommands(reg)) || "_(no commands yet)_",
     "",

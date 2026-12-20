@@ -1,2 +1,21 @@
 node_modules
 *.tmp
+
+# Local command registry, shell cache and generated agent dictionary
+commands.toml
+commands.toml.*
+.aliases.zsh
+AGENTS.md
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.vercel/
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+.DS_Store
